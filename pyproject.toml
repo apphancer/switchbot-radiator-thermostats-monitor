@@ -1,0 +1,12 @@
+[project]
+name = "switchbot-thermostat"
+version = "0.1.0"
+description = "SwitchBot Smart Thermostat control via Bluetooth"
+requires-python = ">=3.11"
+dependencies = [
+    "PySwitchbot>=0.74.0",
+    "bleak>=0.19.0",
+]
+
+[tool.uv]
+managed = true
