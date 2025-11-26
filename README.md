@@ -1,9 +1,8 @@
-# SwitchBot Radiator Thermostats
+# SwitchBot Radiator Thermostats Monitor
 
-## Overview
+Monitor and log temperature data from [SwitchBot Smart Radiator Thermostats](https://eu.switch-bot.com/de/collections/smart-thermostats) via Bluetooth on a Raspberry Pi, storing readings in SQLite locally.
 
-This guide walks through setting up pySwitchbot on a Raspberry Pi 3B to connect to and control a SwitchBot Smart Thermostat Radiator via Bluetooth.
-This uses the [pySwitchbot](https://github.com/sblibs/pySwitchbot) library.
+Built with the [pySwitchbot](https://github.com/sblibs/pySwitchbot) library.
 
 ## Step 1: System Preparation
 
@@ -22,17 +21,18 @@ Follow instructions from uv install, or restart terminal.
 ```shell
 sudo apt-get install libbluetooth-dev libboost-python-dev git python3-pip
 sudo apt-get install libffi-dev
+uv sync
 ```
 
 ## Step 2: Get Thermostat Details
 
-### 2.1 Find MAC Address
+### 2.1 Find device MAC Address
 
 1. Open SwitchBot mobile app
-2. Navigate to your Smart Thermostat
-3. Tap settings (gear icon)
-4. Tap the three dots (⋮) menu
-5. Note the BLE MAC Address (e.g., ⁠A0:XX:XX:XX:XX:XX)
+2. Navigate to the Smart Thermostat
+3. Tap settings
+4. Find device information
+5. Note the BLE MAC Address (e.g., A0:XX:XX:XX:XX:XX)
 
 ### 2.2 Get Encryption Keys
 
@@ -50,19 +50,13 @@ Run the encryption key retrieval script:
 uv run python pySwitchbot/scripts/get_encryption_key.py DEVICE_MAC_ADDRESS SWITCHBOT_USERNAME
 ```
 
-When prompted, enter your SwitchBot account password.
-Save these output values — they will be needed for the next step.
+When prompted, enter SwitchBot account password.
+Save these output values - they will be needed for the next step.
 
 The cloned repo can be deleted if needed.
 
 ``` shell
 rm -rf pySwitchbot
-```
-
-## Step 3: Install Dependencies
-
-```shell
-uv sync
 ```
 
 ### Step 4: Run the script
@@ -74,15 +68,17 @@ bluetoothctl
 scan on
 ```
 
-Now the script can run:
+The script can be run manually:
 
 ```shell
 uv run python app.py
 ```
 
-To run with a cron:
+Or schedule with cron to run every with the desired frequency:
 
 `crontab -e`
+
+Example cron task:
 
 ```shell
 1,16,31,46 * * * * cd /home/pi/thermostats && /home/pi/.local/bin/uv run python app.py >> /home/pi/thermostats/cron.log 2>&1
