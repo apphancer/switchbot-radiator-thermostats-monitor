@@ -4,7 +4,7 @@ from datetime import datetime
 from bleak import BleakScanner, BleakClient
 from switchbot.devices.smart_thermostat_radiator import SwitchbotSmartThermostatRadiator
 
-async def get_thermostat_reading(mac, key_id, encryption_key, max_retries=3):
+async def get_thermostat_reading(mac, key_id, encryption_key, max_retries=4):
     for attempt in range(max_retries):
         try:
             device = await BleakScanner.find_device_by_address(mac, timeout=5.0)
@@ -62,6 +62,30 @@ async def get_thermostat_reading(mac, key_id, encryption_key, max_retries=3):
                 print(f"  ✗ Failed after {max_retries} attempts: {e}")
                 return None
 
+async def process_device(device_id, room_name, mac, key_id, encryption_key, conn, semaphore):
+    async with semaphore:
+        print(f"Processing {room_name}...")
+
+        reading = await get_thermostat_reading(mac, key_id, encryption_key)
+
+        if reading:
+            cursor = conn.cursor()
+            cursor.execute(
+                '''INSERT INTO log
+                   (device_id, mode, temperature_requested, temperature_read, created_at)
+                   VALUES (?, ?, ?, ?, ?)''',
+                (
+                    device_id,
+                    reading['mode'],
+                    reading['temperature_requested'],
+                    reading['temperature_read'],
+                    datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                )
+            )
+            conn.commit()
+            print(f"  ✅ Recorded reading\n")
+        else:
+            print(f"  ⚠️ Skipped recording\n")
 
 async def main():
     conn = sqlite3.connect('data.db')
@@ -77,28 +101,13 @@ async def main():
 
     print(f"Found {len(devices)} devices\n")
 
-    for device_id, room_name, mac, key_id, encryption_key in devices:
-        print(f"Processing {room_name}...")
+    semaphore = asyncio.Semaphore(1)
 
-        reading = await get_thermostat_reading(mac, key_id, encryption_key)
-
-        if reading:
-            cursor.execute(
-                '''INSERT INTO log
-                   (device_id, mode, temperature_requested, temperature_read, created_at) 
-                   VALUES (?, ?, ?, ?, ?)''',
-                (
-                    device_id,
-                    reading['mode'],
-                    reading['temperature_requested'],
-                    reading['temperature_read'],
-                    datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                )
-            )
-            conn.commit()
-            print(f"  ✅ Recorded reading\n")
-        else:
-            print(f"  ⚠️ Skipped recording\n")
+    tasks = [
+        process_device(device_id, room_name, mac, key_id, encryption_key, conn, semaphore)
+        for device_id, room_name, mac, key_id, encryption_key in devices
+    ]
+    await asyncio.gather(*tasks)
 
     conn.close()
     print("Done!")
